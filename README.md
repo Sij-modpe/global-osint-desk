@@ -10,7 +10,7 @@
 
 ## 引言
 
-信息在传播的过程中难免会出现失真现象。在人类历史中，各种主体会出于自身的种种考量，充分利用信息失真的不可避免性来达成相应的目的。而在近现代，这一特性在新闻传播学中得到更为广泛的应用，其已然上升为政府治理和国家竞争的重要手段。闭源情报虽然可置信度极高，但鉴于其敏感性和难获取性，难以作为决策主体进行信息整合的主要手段。因此，美国及北太平洋公约组织（NATO）率先将开源情报技术（Open-Source Intelligence, OSINT）引入自身情治体系中。对于从事区域政治及安全研究的人员而言，闭源信息不仅难以获取，即使持有闭源信息，其不可溯源性也容易遭到同行评审的质疑，因此，开源情报技术便成为极为重要的研究工具。而之于普通人，合理使用这一技术有助于掌握到相对可信的信息。
+信息在传播的过程中难免会出现失真现象。在人类历史中，各种主体会出于自身的种种考量，充分利用信息失真的不可避免性来达成相应的目的。而在近现代，这一特性在新闻传播学中得到更为广泛的应用，其已然上升为政府治理和国家竞争的重要手段。闭源情报虽然可置信度极高，但鉴于其敏感性和难获取性，难以作为决策主体进行信息整合的主要手段。因此，美国及北大西洋公约组织（NATO）率先将开源情报技术（Open-Source Intelligence, OSINT）引入自身情治体系中。对于从事区域政治及安全研究的人员而言，闭源信息不仅难以获取，即使持有闭源信息，其不可溯源性也容易遭到同行评审的质疑，因此，开源情报技术便成为极为重要的研究工具。而之于普通人，合理使用这一技术有助于掌握到相对可信的信息。
 
 ## 1 公开信息的两个失效模式
 
@@ -58,7 +58,7 @@ flowchart LR
 
 其中最核心的是 Heuer 的竞争假设分析（ACH）[1]。该分析方法把所有合理假设并列，逐条证据逐一检验其与各假设的一致性，最终采信的标准不是"最像真的"的假设，而是被证伪证据最少的假设。
 
-此外，该分析策略还引入诊断性证据作为辅助。试想如果一个证据同所有假设相匹配，即使它确实具有极高新闻价值，但它对于假设的检验毫无意义，
+此外，该分析策略还引入诊断性证据作为辅助。试想如果一个证据同所有假设相匹配，即使它确实具有极高新闻价值，但它对于假设的检验毫无意义，因为它无法区分任何一个假设。
 
 ## 5 置信度与可能性语言
 
@@ -73,8 +73,8 @@ ICD 203[3]确立了两个必须分离的表达维度：分析置信度（高/中
 | 可能（likely） | 55–80% |
 | 大致均等（roughly even chance） | 45–55% |
 | 不太可能（unlikely） | 20–45% |
-| 极不可能（very unlikely） | 05–20% |
-| 几乎不可能（almost no chance） | 01–05% |
+| 极不可能（very unlikely） | 5–20% |
+| 几乎不可能（almost no chance） | 1–5% |
 
 规范的反面同样重要："不排除""或将""存在可能"这类无操作表述应被禁用——它们不绑定任何区间，因此无法被后续证据证伪或证实，也就无法回填校验。Kent 在六十多年前的告诫至今成立：模糊的词汇不是在表达不确定性，而是在掩盖分析分歧[4][5]。
 
@@ -100,7 +100,7 @@ OSINT除了评估信息外，还提供了三个维度的技术作为OSINT的核�
 
 ## 8 结语
 
-本文的介绍无疑向读者和用户传达以下事实：在AI技术时代，高效的信息采集已不再是爬虫程序设计者的专利，但最重要的不在于"收集信息"，而在于"评估信息"。开源情报分析技术是一套公开且成熟的情报科学工作方法，尽管情报科学拥有诸多其他模型工具，但这套方法显然能提供更便捷、更廉价的信息整合与分析的结局方案。
+本文的介绍无疑向读者和用户传达以下事实：在AI技术时代，高效的信息采集已不再是爬虫程序设计者的专利，但最重要的不在于"收集信息"，而在于"评估信息"。开源情报分析技术是一套公开且成熟的情报科学工作方法，尽管情报科学拥有诸多其他模型工具，但这套方法显然能提供更便捷、更廉价的信息整合与分析的解决方案。
 
 ---
 
@@ -178,7 +178,7 @@ The crux of intelligence analysis lies not in insufficient information but in co
 
 Central among them is Heuer's Analysis of Competing Hypotheses (ACH) [1]. This method sets all plausible hypotheses side by side and tests each item of evidence against every hypothesis; the criterion for adoption is not the hypothesis that "sounds truest" but the one carrying the least disconfirming evidence.
 
-In addition, this strategy introduces diagnostic evidence as an aid. Consider: if an item of evidence is consistent with all hypotheses, then however newsworthy it may be, it contributes nothing to the testing of the hypotheses,
+In addition, this strategy introduces diagnostic evidence as an aid. Consider: if an item of evidence is consistent with all hypotheses, then however newsworthy it may be, it contributes nothing to the testing of the hypotheses, because it cannot discriminate among any of them.
 
 ## 5 Confidence and the Language of Likelihood
 
@@ -193,8 +193,8 @@ Estimative probability uses a calibrated seven-level lexicon, each level bound t
 | likely | 55–80% |
 | roughly even chance | 45–55% |
 | unlikely | 20–45% |
-| very unlikely | 05–20% |
-| almost no chance | 01–05% |
+| very unlikely | 5–20% |
+| almost no chance | 1–5% |
 
 The reverse of the norm matters equally: vacuous formulations such as "cannot be ruled out," "may," and "there exists a possibility" should be prohibited — they bind no range, so they can neither be confirmed nor disconfirmed by later evidence, and therefore cannot be scored on feedback. Kent's admonition of more than sixty years ago still holds: vague words do not express uncertainty, they conceal analytic disagreement [4][5].
 
