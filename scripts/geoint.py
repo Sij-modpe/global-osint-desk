@@ -1003,6 +1003,33 @@ def render_interactive_review_html(
             }
         )
 
+    payload_obj = {
+        "title": title,
+        "is_default_view": False,
+        "center": [center_lat, center_lon],
+        "granularity": granularity.upper(),
+        "granularity_label": spec["label"],
+        "granularity_specs": GRANULARITY_SPECS,
+        "radius_m": radius_m,
+        "credibility_cap": f"x{spec['credibility_cap']}",
+        "tradecraft_note": spec["note"],
+        "timestamp_input": dt_utc.strftime("%Y-%m-%dT%H:%M:%SZ") if dt_utc else "",
+        "solar": solar_info,
+        "weather": weather_info,
+        "candidates": enriched_candidates,
+    }
+
+    # 优先复用统一的 Google Material Design 3 单文件交互内核（内联 Leaflet 与完整微调定标能力，免外部 JS CDN）
+    # Prefer the unified Google Material Design 3 single-file app template when present
+    md3_template_path = SCRIPT_DIR.parent / "assets" / "geoint_mcp_app.html"
+    if md3_template_path.is_file():
+        tpl = md3_template_path.read_text(encoding="utf-8")
+        # 防止 JSON 内部出现 `</script>` 提前闭合标签
+        safe_json = json.dumps(payload_obj, ensure_ascii=False).replace("</", "<\\/")
+        injection = f"<script>window.__OSINT_INITIAL_DATA__ = {safe_json};</script>"
+        if "<!-- __OSINT_INITIAL_DATA_SLOT__ -->" in tpl:
+            return tpl.replace("<!-- __OSINT_INITIAL_DATA_SLOT__ -->", injection, 1)
+
     payload_js = json.dumps(
         {
             "center": [center_lat, center_lon],

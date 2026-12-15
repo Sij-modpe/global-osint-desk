@@ -16,13 +16,17 @@ import html
 import re
 import sys
 
+# Google Material Design 3 (M3) Tonal Surface & Typography Inline Tokens (兼容主流邮件客户端)
 BODY_STYLE = (
-    "margin:0;padding:24px;background:#f6f7f9;"
-    "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',"
+    "margin:0;padding:28px 16px;background:#f0f4f9;"
+    "font-family:'Google Sans',Roboto,-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC',"
     "'Hiragino Sans GB','Microsoft YaHei',sans-serif;"
-    "font-size:15px;line-height:1.75;color:#1f2328;"
+    "font-size:15px;line-height:1.75;color:#1f1f1f;"
 )
-WRAP_STYLE = "max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #e3e6ea;border-radius:10px;padding:28px 30px;"
+WRAP_STYLE = (
+    "max-width:700px;margin:0 auto;background:#ffffff;"
+    "border:1px solid #c4c7c5;border-radius:24px;padding:32px 34px;"
+)
 
 
 def inline(text):
@@ -35,13 +39,20 @@ def inline(text):
 
     text = re.sub(r"`([^`]+)`", stash, text)
     text = html.escape(text, quote=False)
-    text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2" style="color:#0b62d6;text-decoration:none;border-bottom:1px solid #cfe0f7;">\1</a>', text)
-    text = re.sub(r"\*\*([^*]+)\*\*", r'<strong style="font-weight:600;">\1</strong>', text)
+    text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2" style="color:#0b57d0;text-decoration:none;border-bottom:1px solid #a8c7fa;">\1</a>', text)
+    text = re.sub(r"\*\*([^*]+)\*\*", r'<strong style="font-weight:600;color:#041e49;">\1</strong>', text)
     text = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"<em>\1</em>", text)
     text = re.sub(r"~~([^~]+)~~", r"<del>\1</del>", text)
+    # Google MD3 Tonal Pill 语义标签自动着色（【事实】【推断】【评估】【预测】【存疑】）
+    text = re.sub(
+        r"【(事实|推断|评估|预测|存疑)】",
+        r'<span style="display:inline-block;padding:1px 8px;margin-right:4px;border-radius:9999px;'
+        r'background:#d3e3fd;color:#041e49;font-size:12px;font-weight:600;vertical-align:baseline;">\1</span>',
+        text,
+    )
 
     for i, c in enumerate(codes):
-        text = text.replace(f"\x00CODE{i}\x00", f'<code style="background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:13px;font-family:ui-monospace,Consolas,monospace;">{html.escape(c)}</code>')
+        text = text.replace(f"\x00CODE{i}\x00", f'<code style="background:#e9eef6;color:#041e49;padding:2px 6px;border-radius:6px;font-size:13px;font-family:Roboto Mono,ui-monospace,Consolas,monospace;">{html.escape(c)}</code>')
     return text
 
 
@@ -98,13 +109,16 @@ def convert(md):
         m = re.match(r"^(#{1,6})\s+(.*)$", s)
         if m:
             lvl = len(m.group(1))
-            sizes = {1: ("22px", "600", "0 0 14px"), 2: ("18px", "600", "26px 0 10px"),
-                     3: ("16px", "600", "20px 0 8px"), 4: ("15px", "600", "16px 0 6px")}
+            sizes = {1: ("22px", "600", "0 0 14px"), 2: ("17px", "600", "26px 0 10px"),
+                     3: ("15.5px", "600", "20px 0 8px"), 4: ("15px", "600", "16px 0 6px")}
             fs, fw, mg = sizes.get(lvl, ("14px", "600", "12px 0 6px"))
-            border = "border-left:3px solid #0b62d6;padding-left:10px;" if lvl == 2 else ""
+            border = (
+                "background:#f0f4f9;border-left:4px solid #0b57d0;border-radius:0 10px 10px 0;padding:6px 12px;"
+                if lvl == 2 else ""
+            )
             out.append(
-                f'<h{lvl} style="font-size:{fs};font-weight:{fw};margin:{mg};color:#11161c;'
-                f'line-height:1.4;{border}">{inline(m.group(2))}</h{lvl}>'
+                f'<h{lvl} style="font-size:{fs};font-weight:{fw};margin:{mg};color:#041e49;'
+                f'line-height:1.45;{border}">{inline(m.group(2))}</h{lvl}>'
             )
             i += 1
             continue
@@ -118,20 +132,20 @@ def convert(md):
                 rows.append(split_row(lines[i]))
                 i += 1
             th = "".join(
-                f'<th style="background:#f2f5f8;border:1px solid #dde2e8;padding:8px 10px;'
-                f'text-align:left;font-size:13px;font-weight:600;color:#2b3138;">{inline(c)}</th>'
+                f'<th style="background:#e9eef6;border:1px solid #c4c7c5;padding:9px 11px;'
+                f'text-align:left;font-size:13px;font-weight:600;color:#041e49;">{inline(c)}</th>'
                 for c in header
             )
             trs = []
             for r in rows:
                 tds = "".join(
-                    f'<td style="border:1px solid #dde2e8;padding:8px 10px;font-size:13px;'
-                    f'vertical-align:top;">{inline(c)}</td>'
+                    f'<td style="border:1px solid #dde3ec;padding:9px 11px;font-size:13px;'
+                    f'vertical-align:top;color:#1f1f1f;">{inline(c)}</td>'
                     for c in r
                 )
                 trs.append(f"<tr>{tds}</tr>")
             out.append(
-                '<div style="overflow-x:auto;margin:12px 0;"><table style="border-collapse:collapse;'
+                '<div style="overflow-x:auto;margin:14px 0;border-radius:12px;"><table style="border-collapse:collapse;'
                 'width:100%;font-size:13px;">'
                 f"<thead><tr>{th}</tr></thead><tbody>{''.join(trs)}</tbody></table></div>"
             )
@@ -144,8 +158,8 @@ def convert(md):
                 buf.append(re.sub(r"^\s*>\s?", "", lines[i]))
                 i += 1
             out.append(
-                '<blockquote style="margin:12px 0;padding:10px 14px;background:#f7f9fb;'
-                'border-left:3px solid #b9c6d4;color:#3a424b;font-size:14px;">'
+                '<blockquote style="margin:14px 0;padding:12px 16px;background:#f0f4f9;'
+                'border-left:4px solid #0b57d0;border-radius:0 12px 12px 0;color:#444746;font-size:14px;">'
                 + inline(" ".join(x.strip() for x in buf if x.strip()))
                 + "</blockquote>"
             )

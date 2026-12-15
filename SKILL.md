@@ -170,11 +170,12 @@ description: 全球事务动态感知与开源情报整合。按情报循环（�
 | `references/tradecraft-and-ethics.md` | 动手前必读：法律与伦理红线、OPSEC、归因纪律 |
 | `references/report-templates.md` | 阶段 5 必读：报告结构、一页简报模板、邮件正文、事件台账字段 |
 | `references/delivery-adapters.md` | 阶段 5 按需读：各邮件/IM MCP 会话验权、两步确认令牌与载荷规格 |
-| `scripts/osint.py` | 统一 CLI 入口（整合 `ledger` 台账引擎与 `lint` 定稿质量门禁） |
-| `scripts/gdelt_scan.py` | 快速建立多语种事件全景（线索层，非证据层） |
-| `scripts/rss_scan.py` | 批量扫订阅源，关键词过滤与去重 |
-| `scripts/build_briefing.py` | Markdown 简报转邮件 HTML |
+| `scripts/osint.py` | 跨运行环境统一 CLI 单入口（整合 `workspace` / `fetch` / `ledger` / `geoint` / `ach` / `lint` / `config-check`） |
+| `scripts/geoint_mcp_server.py` | 零依赖 SEP-1865 GEOINT MCP App 服务端（提供 Google MD3 内嵌/侧栏交互地图复核小窗） |
+| `scripts/gdelt_scan.py` | 快速建立多语种事件全景（支持代理，线索层非证据层） |
+| `scripts/rss_scan.py` | 批量扫订阅源，关键词过滤与去重（支持代理与外部源合并） |
+| `scripts/build_briefing.py` | Markdown 简报转 Google MD3 风格内联 CSS 邮件 HTML |
 | `scripts/attach_payload.py` | 特定内联附件连接器 Base64 + SHA1 载荷生成（含 1MB/3MB/3 件限值预检） |
 | `scripts/send_briefing.py` | 标准 SMTP 发送通道（凭据走三级外部配置） |
 
-核心核验与质量门禁脚本为刚性约束；采集加速脚本若遇网络环境受限可退回宿主检索工具，但双轴评级、独立源归并与定稿 Linter 标准不变。
+核心核验与质量门禁脚本为刚性约束；采集加速脚本若遇网络环境受限可退回当前运行环境检索工具，但双轴评级、独立源归并与定稿 Linter 标准不变。
