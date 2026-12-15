@@ -1,7 +1,6 @@
 ---
 name: global-osint-desk
-description: 全球事务动态感知与开源情报整合。按情报循环（需求—采集—处理—分析—分发）与 OSINT 方法，对多语种公开来源做系统采集、来源可靠性/信息可信度双轴评级（Admiralty A–F × 1–6）、交叉印证与结构化竞争假设分析，产出带置信度标注的情报报告与单页简报，并可投递至指定邮箱。适用于全球或区域局势扫描、事件与舆情监测、开源情报核验、事实核查、定期情报通报、政策与监管动向追踪、供应链与竞争对手动向监测、"这条消息是真的吗"式核查。不适用于：纯学术文献综述（路由至检索类技能）、股票行情与财务数据查询（路由至金融类技能）、对具体私人个体的背景调查（拒绝执行）、必须依赖付费专有数据库的问题。
-agent_created: true
+description: 全球事务动态感知与开源情报整合。按情报循环（需求—采集—处理—分析—分发）与 OSINT 方法，对多语种公开来源做系统采集、来源可靠性/信息可信度双轴评级（Admiralty A–F × 1–6）、交叉印证与结构化竞争假设分析，产出带置信度标注的情报报告与单页简报，并可按需经外部通道投递。适用于全球或区域局势扫描、事件与舆情监测、开源情报核验、事实核查、定期情报通报、政策与监管动向追踪、供应链与竞争对手动向监测、"这条消息是真的吗"式核查。不适用于：纯学术文献综述（路由至检索类技能）、股票行情与财务数据查询（路由至金融类技能）、对具体私人个体的背景调查（拒绝执行）、必须依赖付费专有数据库的问题。
 ---
 
 # 全球事务动态感知与开源情报整合
@@ -95,24 +94,14 @@ agent_created: true
 2. **一页简报**（正文可直投邮箱）：BLUF + 三条要闻 + 趋势判断 + 预警指标 + 待查清单
 3. **附录**：需求卡、事件台账、来源评级表、情报缺口
 
-分发（邮件）流程：
+分发与投递流程（跨宿主通用规范，具体连接器细节按需查阅 `references/delivery-adapters.md`）：
 
-1. 确认收件地址。委托方未给就问，不猜、不用默认值。
-2. **先验通路，再生成正文**：用 `ToolSearch` 精确检索 `mcp__qq-mail__SendMessage` 与 `mcp__agent-mail__SendMessage`，看哪一个**已注册在本会话**。未注册 ≠ 邮箱未开通——两者都是**会话级授权**，连接器卡片显示 connected 也不代表本会话拿到了 send 权限。验不通就直接走第 8 条，别浪费 token 写 HTML。
-3. **首选 QQ 邮箱**（`mcp__qq-mail__SendMessage`）：日额度 2000 封，最稳。
-   - **发件人身份须显式指定**：多个别名时，省略 `alias_id` 会落到服务端默认的主别名（实测落到了 `@foxmail.com` 而非用户期望的 `@qq.com`）。先 `GetMe` 看别名清单，按需传 `alias_id`；不指定就等于放弃对发件人身份的控制。
-   - 正文格式 `body_format: MARKDOWN`（`build_briefing.py` 产出的 HTML 亦可，但 QQ 客户端对 MARKDOWN 渲染更干净）。
-   - 附件用 `scripts/attach_payload.py <file...>` 生成 base64 载荷数组，直接填 `attachments`。硬限制：**单件 ≤1 MB、合计 ≤3 MB、最多 3 件**；报告超出时只发简报正文，报告改为本地交付。
-   - 验证送达：`ListMessages` 查 `dir: sent` 与收件箱，核对 `from` / `to` / `has_attachments` 三项；`queued: true` 只是入队，不等于送达。
-4. **次选 Agent Mail**（`mcp__agent-mail__SendMessage`）：附件先 `agent_mail_upload_attachment` 取 `file_id`，放入 **`file_refs`**（`attachments` 要求 base64 全文，必报错）。日额度 50 封，发件域名为 `@agent.qq.com`，收件方看到的不是用户本人地址。
-5. **两段式确认（两家都有）**：不带 `skip_confirmation` 的首次调用只返回 `confirmation_token`，**邮件尚未发出**。用户已授权就传 `skip_confirmation: true`；未授权则先展示 `operation_summary` 请其确认，再带 `confirmation_token` 二次调用。把第一次返回当"已发送"是本技能最常见的假成功。
-6. 发送后核对返回的发件别名与剩余额度，写进交付说明。
-7. 正文与附件规格见 `references/report-templates.md` 第五节；HTML 正文由 `python scripts/build_briefing.py <brief.md> -o <brief.html>` 生成。
-8. 两路都不通时的降级，按此顺序，**不得谎报已发送**：
-   - (a) 请用户在会话底部「+」菜单启用对应连接器（这是会话授权问题，不是邮箱开通问题）；
-   - (b) `scripts/send_briefing.py` 走用户自有 SMTP（需 `OSINT_SMTP_HOST/USER/PASS` 三个环境变量，QQ 邮箱用授权码而非登录密码）；变量缺失时该路径必失败，先查再提；
-   - (c) 本地落盘 HTML + MD，交用户自行转发，并明确告知"未发出"。
-9. 发邮件属对外动作，**必须经用户确认**后执行；除非用户在本次会话中已明确授权"直接发、不必再问"。
+1. **定稿门禁拦截**：投递前必须对报告与简报运行 `python scripts/osint.py lint <report.md>`，仅当退出码为 `0`（无违禁模糊词、双轴评级与 ICD 203/反证条件齐备、四层未混写）时方可进入分发。
+2. **确认目标与授权**：确认收件地址或目标通道。委托方未给就问，不猜、不用默认值。任何对外发送动作必须经用户确认（除非用户已明确授权免确认直发）。
+3. **按宿主可用能力自适应路由**（详见 `references/delivery-adapters.md`）：
+   - **先验当前会话工具写权限**：若宿主挂载了邮件/IM MCP 工具，先确认发送工具已注册于当前会话，注意处理两步确认令牌（`confirmation_token`）并区分“入队（`queued`）”与“实际送达”，切勿将首次确认响应误报为已发送。
+   - **标准脚本通道**：调用 `scripts/send_briefing.py`（配置自动按 `环境变量 OSINT_*` → `.osint/config.env` → `~/.config/osint-desk/config.env` 查找，支持 `--dry-run` 预检）。
+   - **本地交付包兜底**：外部通道未配置或不可用时，保留本地 HTML（由 `python scripts/build_briefing.py <brief.md> -o <brief.html>` 生成）+ Markdown + `ledger.json` 完整交付包，并明确告知用户“未对外发出，已本地归档”，严禁谎报已发送。
 
 ## 定期作业（可选）
 
@@ -149,13 +138,11 @@ agent_created: true
 1. **GDELT 面采集对多数议题信噪比极差**：叙利亚、阿富汗、台海三次实跑中，拉回条目过半无关（娱乐新闻、招生页）。流程改为：GDELT/RSS 仅用于"当日全景"感知与异常检测，**证据一律走定点检索 + 原文抓取**。不要指望"拉 50 条自己筛"能替代 PIR 导向的定向打击。
 2. **旧闻会被搜索包装成时事**。检索命中须先核发布日期——实跑中 2021/2023 年的旧稿混进了 2026 年的"本周动态"。纪律：**日期对不上不入台账**，宁缺勿滥。历史回溯类作业例外：旧闻即正史，但须分年溯源到一手报告（如 OHCHR 分年表），不可依赖汇编页。
 3. **低可信源可提供线索，绝不直接入账**。实跑中"总司令易人"最早出自俄方军事博客（D2），回核路透/官方通报三源后才确认。正确路径：C/D 级源 → 定向核验 → 升级或弃用，两步缺一不可。
-4. **官方宣传口径一律标 C 级、不采用**（如"累计毙伤 161 万"），但**记录其存在本身**——宣传口径的突然变化常是态势信号。
+4. **单方战果与宣传口径一律标 C 级、不直接作客观定论**（如单方宣布的累计歼敌数），但**记录其表态存在本身**——宣传口径的突然变化常是态势信号；政策法规原件证明“出台了该政策”则仍属 T0。
 5. **数字口径冲突是常态，不是异常**。护照数（72 万/53 万/47 万）、外籍兵员（3,500/2,000）、兵力（16.9 万/20 万/30 万）等均无单一可信源。处理：并列 + 标注各自出处，不折中。
-6. **邮件附件机制**：Agent Mail 传文件用 `agent_mail_upload_attachment` 得到 file_id 后，须放入 `file_refs` 字段（不是 `attachments`）。HTML 正文由 `build_briefing.py` 生成，报告全文作附件。
-7. **信源白名单是用户主权**：用户指定信任的账号/媒体写入 `source-catalog.md` 第五节，评级与适用领域按用户指令，但独立性判定不豁免（白名单账号互引只计一个独立源），A 级仅限用户指定领域。
-8. **本机语言一手源缺口是系统性短板**：阿语/普语/乌语等当地媒体未进采集面时，报告须在缺口栏显式声明"隔了一层英文/中文转述"，不得默认采集面完整。
-9. **发送能力是会话级授权，不是账号级状态**：连接器卡片显示 connected、`list_installed_plugins` 显示已装，都不保证本会话拿得到 `SendMessage`。反例实测：同一台机器上，某会话只曝露 `agent_mail_upload_attachment` / `agent_mail_download_attachment` 两个工具，send 根本不在工具索引里，此时无论怎样重试都发不出。**先验工具是否注册，再谈邮箱是否开通**；把工具缺失误报成"邮箱未开通"会误导用户去重开一个早已开通的邮箱。
-10. **QQ 邮箱（`mcp__qq-mail__SendMessage`）是首选投递通路**：日额度 2000（Agent Mail 仅 50）。代价是：① 附件需 base64 内联且限单件 1 MB / 合计 3 MB / 3 件——用 `scripts/attach_payload.py` 生成载荷，超限则报告留本地、只发正文；② 多别名下 `alias_id` 省略会落到服务端默认别名，不等于用户期望的发件身份；③ `queued: true` 只表示入队，须用 `ListMessages` 核对 sent 与 inbox 才算送达。
+6. **信源白名单走外部用户配置**：用户自定义信任源配置于仓库外 `whitelist.json`（参见 `config/whitelist.example.json` 与 `source-catalog.md` 第五节），独立性图谱归并不豁免，且高评级仅限指定领域。
+7. **本机语言一手源缺口是系统性短板**：阿语/普语/乌语等当地媒体未进采集面时，报告须在缺口栏显式声明"隔了一层英文/中文转述"，不得默认采集面完整。
+8. **外部投递遵循会话验权与两步确认防呆**：连接器已安装不等于当前会话有发送权，返回 `confirmation_token` 或 `queued: true` 不等于已送达；各连接器载荷约束统一见 `references/delivery-adapters.md`。
 
 ## 触发自测（修改本技能后跑一遍）
 
@@ -182,10 +169,12 @@ agent_created: true
 | `references/verification-playbook.md` | 阶段 3 必读：溯源链、地理/时间定位、影像取证、账号画像、循环引用识别 |
 | `references/tradecraft-and-ethics.md` | 动手前必读：法律与伦理红线、OPSEC、归因纪律 |
 | `references/report-templates.md` | 阶段 5 必读：报告结构、一页简报模板、邮件正文、事件台账字段 |
+| `references/delivery-adapters.md` | 阶段 5 按需读：各邮件/IM MCP 会话验权、两步确认令牌与载荷规格 |
+| `scripts/osint.py` | 统一 CLI 入口（整合 `ledger` 台账引擎与 `lint` 定稿质量门禁） |
 | `scripts/gdelt_scan.py` | 快速建立多语种事件全景（线索层，非证据层） |
 | `scripts/rss_scan.py` | 批量扫订阅源，关键词过滤与去重 |
 | `scripts/build_briefing.py` | Markdown 简报转邮件 HTML |
-| `scripts/attach_payload.py` | 走 QQ 邮箱发附件时，生成 base64 载荷（含 1MB/3MB/3 件限值预检） |
-| `scripts/send_briefing.py` | 两家连接器都不可用时，经 SMTP 发送（凭据走环境变量） |
+| `scripts/attach_payload.py` | 特定内联附件连接器 Base64 + SHA1 载荷生成（含 1MB/3MB/3 件限值预检） |
+| `scripts/send_briefing.py` | 标准 SMTP 发送通道（凭据走三级外部配置） |
 
-脚本仅为加速器。脚本失败不阻塞流程，退回 WebSearch + WebFetch 手工采集即可，但评级与印证标准不变。
+核心核验与质量门禁脚本为刚性约束；采集加速脚本若遇网络环境受限可退回宿主检索工具，但双轴评级、独立源归并与定稿 Linter 标准不变。

@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""经 SMTP 发送情报简报（Agent Mail 不可用时的降级通道）。
+"""经 SMTP 发送情报简报（跨宿主标准邮件通道）。
 
-凭据从环境变量读取，也可写入**仓库外**的配置文件（默认 ~/.workbuddy/osint-smtp.env，
-可用 OSINT_ENV_FILE 覆盖）。配置值不打印、不写入命令行历史、不进 git 仓库。
+凭据优先从进程环境变量读取，未设置项按以下三级仓库外路径自动回填：
+  1. OSINT_ENV_FILE 显式指定的路径
+  2. 当前工作区 .osint/config.env
+  3. ~/.config/osint-desk/config.env（Windows 兼容 %USERPROFILE%\\.osint-desk\\config.env）
+配置值不打印、不写入命令行历史、不进 git 仓库。
 
 配置文件格式（每行 KEY=VALUE，# 开头为注释）：
   OSINT_SMTP_HOST=smtp.qq.com
@@ -44,7 +47,21 @@ from email.utils import formataddr, formatdate
 from pathlib import Path
 
 
-ENV_FILE = os.environ.get("OSINT_ENV_FILE") or str(Path.home() / ".workbuddy" / "osint-smtp.env")
+def resolve_env_file():
+    """解析三级外部配置文件路径 / Resolve 3-tier external config.env path."""
+    candidates = []
+    if os.environ.get("OSINT_ENV_FILE"):
+        candidates.append(Path(os.environ["OSINT_ENV_FILE"]))
+    candidates.append(Path.cwd() / ".osint" / "config.env")
+    candidates.append(Path.home() / ".config" / "osint-desk" / "config.env")
+    candidates.append(Path.home() / ".osint-desk" / "config.env")
+    for c in candidates:
+        if c.exists():
+            return str(c)
+    return str(candidates[0])
+
+
+ENV_FILE = resolve_env_file()
 
 
 def env(name, default=""):
@@ -131,7 +148,8 @@ def main():
     if "@" not in args.to[0]:
         raise SystemExit(f"[错误] 收件地址格式可疑：{args.to[0]}。发送前请逐字核对。")
 
-    load_env_file()
+    env_path = resolve_env_file()
+    load_env_file(env_path)
 
     try:
         msg, sender = build_message(args, allow_placeholder=args.dry_run)
@@ -151,8 +169,8 @@ def main():
         # 凭据自检：只报"有没有"，绝不回显值
         have = lambda k: "已设" if env(k) or os.environ.get(k) else "**未设**"
         print(f"凭据：HOST={have('OSINT_SMTP_HOST')}  USER={have('OSINT_SMTP_USER')}  "
-              f"PASS={have('OSINT_SMTP_PASS')}  配置文件={ENV_FILE}"
-              f"{'（存在）' if Path(ENV_FILE).exists() else '（不存在）'}")
+              f"PASS={have('OSINT_SMTP_PASS')}  配置文件={env_path}"
+              f"{'（存在）' if Path(env_path).exists() else '（不存在）'}")
         print("[干跑] 未实际发送。核对无误后去掉 --dry-run 重跑。")
         return 0
 

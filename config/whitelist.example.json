@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "description": "用户自定义升格信源白名单模板 / User-defined elevated source whitelist template. 复制为 .osint/whitelist.json 或 ~/.config/osint-desk/whitelist.json 后按需修改。",
+  "rules": {
+    "domain_scoped_elevation": true,
+    "exempt_from_independence_graph": false,
+    "require_explicit_report_tag": "（用户白名单指定源）"
+  },
+  "sources": [
+    {
+      "id": "wl-example-maritime-analyst",
+      "name": "@example_maritime_tracker",
+      "platform": "X / Blog",
+      "url_pattern": "example.org/maritime",
+      "elevated_reliability": "A",
+      "allowed_domains": [
+        "航运物流",
+        "港口AIS异动"
+      ],
+      "out_of_domain_reliability": "C",
+      "notes": "示例条目：仅在指定领域内享受 A 级可靠性；跨出领域自动按普通 T2 源降级为 C/D，且单一来源仍不可独立支撑关键判断。"
+    },
+    {
+      "id": "wl-example-regional-observer",
+      "name": "@example_regional_desk",
+      "platform": "Telegram / Forum",
+      "url_pattern": "t.me/example_regional_desk",
+      "elevated_reliability": "B",
+      "allowed_domains": [
+        "区域政策观察"
+      ],
+      "out_of_domain_reliability": "D",
+      "notes": "示例条目：默认 B 级可作为实名线索与背景入账；涉及伤亡、产能、兵力等硬数字仍须与 T0/T1 源交叉核对。"
+    }
+  ]
+}

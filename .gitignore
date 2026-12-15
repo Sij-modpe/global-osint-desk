@@ -1,3 +1,10 @@
 __pycache__/
 *.pyc
 .DS_Store
+
+# OSINT Desk 运行时工作区与本地私有配置 / Local runtime & private configs
+.osint/
+runs/
+config/config.env
+config/whitelist.json
+
