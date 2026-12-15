@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -178,3 +179,43 @@ def evaluate_whitelist_source(
             ),
         }
     return None
+
+
+def resolve_proxy_map() -> Dict[str, str]:
+    """解析网络代理配置，优先级：OSINT_PROXY > HTTPS_PROXY/HTTP_PROXY > 小写环境变量。
+    Resolve HTTP/HTTPS proxy mapping with precedence: OSINT_PROXY > HTTPS_PROXY/HTTP_PROXY.
+    """
+    osint_proxy = os.environ.get("OSINT_PROXY", "").strip()
+    if osint_proxy:
+        return {"http": osint_proxy, "https": osint_proxy}
+
+    proxies: Dict[str, str] = {}
+    http_p = (os.environ.get("HTTP_PROXY") or os.environ.get("http_proxy") or "").strip()
+    https_p = (os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or "").strip()
+    if http_p:
+        proxies["http"] = http_p
+    if https_p:
+        proxies["https"] = https_p
+    return proxies
+
+
+def build_url_opener(follow_redirects: bool = True) -> urllib.request.OpenerDirector:
+    """构建统一注入代理配置的 urllib OpenerDirector（供 gdelt/rss/fetch_source 共用）。
+    Build a stdlib `urllib.request.OpenerDirector` pre-configured with resolved proxies.
+    """
+    handlers: List[urllib.request.BaseHandler] = []
+    proxies = resolve_proxy_map()
+    if proxies:
+        handlers.append(urllib.request.ProxyHandler(proxies))
+    else:
+        # 显式查询系统默认环境代理；若无则直连
+        handlers.append(urllib.request.ProxyHandler())
+
+    if not follow_redirects:
+        class _NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                return None
+        handlers.append(_NoRedirect())
+
+    return urllib.request.build_opener(*handlers)
+

@@ -16,6 +16,7 @@
 import argparse
 import difflib
 import gzip
+import os
 import re
 import sys
 import urllib.request
@@ -23,6 +24,13 @@ import xml.etree.ElementTree as ET
 import zlib
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import config_loader  # noqa: E402
 
 UA = "Mozilla/5.0 (compatible; OSINT-Desk/1.0)"
 CST = timezone(timedelta(hours=8))
@@ -86,7 +94,11 @@ def kw_hit(blob, kws):
     return False
 
 
-def fetch_feed(url, timeout):
+def fetch_feed(url, timeout, opener=None):
+    """支持 OSINT_PROXY / HTTPS_PROXY / HTTP_PROXY 代理及 gzip/deflate 解压的订阅流拉取。
+    Fetch RSS/Atom feed via proxy-aware opener with gzip/deflate decompression.
+    """
+    http_opener = opener or config_loader.build_url_opener()
     req = urllib.request.Request(
         url,
         headers={
@@ -95,7 +107,7 @@ def fetch_feed(url, timeout):
             "Accept-Encoding": "gzip, deflate",
         },
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with http_opener.open(req, timeout=timeout) as resp:
         raw = resp.read()
         enc = (resp.headers.get("Content-Encoding") or "").lower()
     if enc == "gzip" or raw[:2] == b"\x1f\x8b":
@@ -103,6 +115,15 @@ def fetch_feed(url, timeout):
     elif enc == "deflate":
         raw = zlib.decompress(raw, -zlib.MAX_WBITS)
     return raw
+
+
+def _parse_custom_feed_line(line: str):
+    """解析自定义订阅行：兼容 `源名称|https://...` 或纯 URL `https://...` 两种写法。"""
+    if "|" in line:
+        name, url = line.split("|", 1)
+        return name.strip(), url.strip()
+    host = line.split("//")[-1].split("/")[0]
+    return host, line
 
 
 def parse_feed(data):
@@ -145,18 +166,38 @@ def main():
     ap.add_argument("--timeout", type=int, default=20, help="单源超时秒数")
     args = ap.parse_args()
 
+    config_loader.load_osint_config()
+    opener = config_loader.build_url_opener()
+
     feeds = []
     if not args.no_default:
         feeds.extend(DEFAULT_FEEDS)
     if args.feeds:
-        feeds.extend([(u.split("//")[-1].split("/")[0], u.strip()) for u in args.feeds.split(",") if u.strip()])
+        feeds.extend([_parse_custom_feed_line(u.strip()) for u in args.feeds.split(",") if u.strip()])
+
+    # 支持显式 --feeds-file 及三级外部配置默认自定义源列表合并
+    feed_files = []
     if args.feeds_file:
+        feed_files.append(Path(args.feeds_file))
+    else:
+        env_ff = os.environ.get("OSINT_RSS_FEEDS_FILE", "").strip()
+        for candidate in (
+            Path(env_ff) if env_ff else None,
+            Path.cwd() / ".osint" / "feeds.txt",
+            Path.home() / ".config" / "osint-desk" / "feeds.txt",
+            Path.home() / ".osint-desk" / "feeds.txt",
+        ):
+            if candidate and candidate.is_file():
+                feed_files.append(candidate)
+                break
+
+    for ff_path in feed_files:
         try:
-            with open(args.feeds_file, encoding="utf-8") as f:
+            with open(ff_path, encoding="utf-8") as f:
                 for line in f:
                     line = line.strip()
                     if line and not line.startswith("#"):
-                        feeds.append((line.split("//")[-1].split("/")[0], line))
+                        feeds.append(_parse_custom_feed_line(line))
         except OSError as e:
             print(f"[错误] 无法读取 feed 文件：{e}", file=sys.stderr)
             return 2
@@ -172,7 +213,7 @@ def main():
 
     for name, url in feeds:
         try:
-            data = fetch_feed(url, args.timeout)
+            data = fetch_feed(url, args.timeout, opener=opener)
             items = parse_feed(data)
         except Exception as e:
             failed.append(f"{name} ({url}) -> {type(e).__name__}")

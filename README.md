@@ -117,6 +117,11 @@ OSINT除了评估信息外，还提供了三个维度的技术作为OSINT的核�
 9. HAAS L, SKRETA M, ALBERTI S, et al. PIGEON: predicting image geolocations[C]//Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR). Seattle: IEEE, 2024: 12893-12902.
 10. HIGGINS E. We are Bellingcat: global crime, online sleuths, and the bold future of news[M]. London: Bloomsbury, 2021.
 11. HASSAN N A, HIJAZI S. Open source intelligence methods and tools: a practical guide to online intelligence[M]. Cham: Springer, 2018.
+12. UNCLECODE. Crawl4AI: open-source LLM-friendly web crawler and scraper[CP/OL]. GitHub, 2024. https://github.com/unclecode/crawl4ai.
+
+## 致谢与开源参考
+
+- **[Crawl4AI](https://github.com/unclecode/crawl4ai)**（作者：UncleCode，Apache-2.0 License）：本项目在阶段 2 内置轻量抓取引擎（`scripts/fetch_source.py`）的“网页噪声子树剪枝与面向大模型的纯净 Markdown 提纯（LLM-friendly Clean Markdown Extraction）”设计上参考了 Crawl4AI 的架构理念 [12]。本仓库全部代码保持 100% Python 3 标准库独立实现，未复制或嵌入其源码。
 
 ---
 
@@ -237,6 +242,11 @@ What this paper presents conveys the following fact to readers and users: in the
 9. HAAS L, SKRETA M, ALBERTI S, et al. PIGEON: predicting image geolocations[C]//Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR). Seattle: IEEE, 2024: 12893-12902.
 10. HIGGINS E. We are Bellingcat: global crime, online sleuths, and the bold future of news[M]. London: Bloomsbury, 2021.
 11. HASSAN N A, HIJAZI S. Open source intelligence methods and tools: a practical guide to online intelligence[M]. Cham: Springer, 2018.
+12. UNCLECODE. Crawl4AI: open-source LLM-friendly web crawler and scraper[CP/OL]. GitHub, 2024. https://github.com/unclecode/crawl4ai.
+
+## Acknowledgments & Open-Source Credits
+
+- **[Crawl4AI](https://github.com/unclecode/crawl4ai)** (by UncleCode, Apache-2.0 License): The Stage-2 built-in lightweight fetching engine (`scripts/fetch_source.py`) draws architectural inspiration from Crawl4AI's heuristic DOM pruning and LLM-friendly clean Markdown extraction design [12]. All code in this repository remains an independent 100% Python 3 standard-library implementation without vendoring Crawl4AI source code.
 
 ---
 

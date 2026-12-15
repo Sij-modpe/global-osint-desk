@@ -29,6 +29,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import config_loader  # noqa: E402
 
 API = "https://api.gdeltproject.org/api/v2/doc/doc"
 UA = "Mozilla/5.0 (compatible; OSINT-Desk/1.0)"
@@ -51,12 +58,16 @@ def build_url(args):
 
 
 def fetch(url, timeout, retries=3, backoff=6):
-    """GDELT 对高频请求会返回 429，退避重试；仍失败则交回上层报错。"""
+    """GDELT 对高频请求会返回 429，退避重试；统一通过 config_loader 注入代理配置。
+    Retry HTTP 429 with linear backoff using proxy-aware OpenerDirector from `config_loader`.
+    """
+    config_loader.load_osint_config()
+    opener = config_loader.build_url_opener()
     last = None
     for attempt in range(retries):
         req = urllib.request.Request(url, headers={"User-Agent": UA})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with opener.open(req, timeout=timeout) as resp:
                 return resp.read().decode("utf-8", "ignore"), resp.status
         except urllib.error.HTTPError as e:
             last = e
