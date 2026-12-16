@@ -1,6 +1,158 @@
+# Global OSINT Desk：跨运行环境开源情报工程架构与方法论
+
+**工程架构（中文）** ｜ [Engineering Architecture (EN)](#engineering-en) ｜ [方法论论文（中文）](#paper-zh) ｜ [Methodology Paper (EN)](#english)
+
+> **导读**：本文档分为前后两个独立部分——**第一部分（工程篇）**阐述 `global-osint-desk` v2 的确定性程序架构、三态抓取路由、引用图独立源引擎、时空地理物理核验（GEOINT）及 Google Material Design 3 交互式地图工作台的实现原理与使用指南；**第二部分（方法论篇）**完整收录支撑本系统的情报科学理论基线论文《作为情报科学的范式之一：开源情报技术（OSINT）的原理与应用》（中英双语原稿）。
+
+---
+
+<a id="engineering-zh"></a>
+
+# 第一部分：v2 工程架构原理与跨运行环境工具链
+
+为消除不同大语言模型与客户端运行环境（Agent Runtime / Client）在长链路情报作业中的表现方差，本仓库在情报科学方法论之上构建了一套 **100% 基于 Python 3 标准库（零第三方运行时依赖）** 的确定性后端铁笼与 **Google Material Design 3（M3）** 交互式地理核验界面。
+
+## 1. 核心架构原理：确定性程序链路 vs. Agent 认知链路
+
+系统按认知容错率严格切分“零幻觉度量计算”与“启发式语义推演”的边界——凡属协议确定、批量同构或零容错逻辑运算的环节一律交由标准库程序强制执行；仅将跨语种机动寻址、竞争假设构造与定性博弈交由上层模型推理：
+
+```mermaid
+flowchart TD
+    W["阶段 0: workspace.py<br/>初始化运行目录 · PIR 强校验 · 上期预警指标自动回填"] --> R["阶段 2 前端: gdelt_scan / rss_scan + 多语种定向寻址"]
+    R --> F["阶段 2 中段: fetch_source.py 内置轻量引擎"]
+    F -->|"EXIT 0 (静态正文达标)"| OK["DOM 去噪转纯净 Markdown + 发布日防旧闻比对 + SHA256 存证"]
+    F -->|"EXIT 10 (动态 SPA / PDF 二进制)"| ESC["升级接管: 交由运行环境浏览器或文档解析组件读取"]
+    F -->|"EXIT 20 (401·403 / 付费墙 / CAPTCHA)"| BLK["合规熔断: 严禁绕过! 自动记入 gaps.json 并横向转向 T0 原件"]
+    OK --> L["阶段 3: ledger.py + geoint.py<br/>Tarjan 循环引用缩点 · 并查集通稿去重 · x1 硬门禁 · 时空物理核验"]
+    ESC --> L
+    L --> A["阶段 4: ach_matrix.py<br/>双轴评级加权证伪计分 + 零诊断力证据自动筛查"]
+    A --> M["阶段 5: workspace assemble -> lint_report.py -> build_briefing.py<br/>毫秒级注入大表 -> 16 类违禁词/评级/ICD 203/四层混写硬门禁 -> M3 简报渲染"]
+```
+
+1. **跨运行环境去耦合与三级外部配置（`config_loader.py`）**：剥离特定平台私有工具原语与硬编码个人白名单。外部代理（`OSINT_PROXY` / `HTTPS_PROXY`）、投递凭据与用户自定义信源白名单（`whitelist.json`，支持 `allowed_domains` 领域内升格与跨领域自动降级为 `C/D`）统一遵循三级查找链：`进程环境变量 OSINT_*` → `工作区 .osint/` → `~/.config/osint-desk/`（Windows 兼容 `%USERPROFILE%\.osint-desk\`），敏感配置绝不进版本库。
+2. **内置轻量抓取与三态分流存证（`fetch_source.py`）**：借鉴 Crawl4AI 的启发式网页去噪思想，基于纯标准库 `html.parser` 独立实现 DOM 噪声子树剪枝、HTML 转纯净 Markdown、JSON-LD/Meta/`<time>` 发布日级联提取及 PIR 时间窗旧闻预警（`OLD_NEWS_WARNING`），通过 `0 (OK)` / `10 (升级接管)` / `20 (合规熔断)` 退出码实现静态直取、上层运行环境组件接管与访问受限熔断的确定性流转。
+3. **引用有向图末端独立源引擎（`ledger.py`）**：强制校验 15 字段完整性与 Admiralty `[A-F] × [1-6]` 双轴独立评级；采用 **Tarjan 强连通分量（SCC）算法** 识别 `A → B → C → A` 循环引用闭环并坍缩为单一源头簇，结合 **并查集（Union-Find）** 与首段字符 3-gram 相似度归并同源通稿；**从代码层硬性驳回“有效独立实源 `< 2` 却标 `x1`”的违规评级**，并实时计算每条 PIR 距 `>= 1 T0 + >= 2 独立 T1` 的补搜配额缺口。
+4. **双行加权 ACH 矩阵与高速报告拼装（`ach_matrix.py` & `workspace.py`）**：联动台账双轴评级自动映射证据证伪权重（防止多条 `C3/C4` 弱传言在纯条数上压倒单一 `A1` 物理铁证），并列输出原始不一致条数与加权证伪分，自动高亮“零诊断力证据”；支持 `workspace init --prev` 跨周期自动提取上期预警指标回填，并通过 `{{ACH_MATRIX}}`、`{{APPENDIX_A}}`、`{{APPENDIX_BC}}`、`{{STRUCTURAL_GAPS}}` 占位符毫秒级零误差拼装定稿，最后经 `lint_report.py` 执行 16 类违禁词、评级覆盖率、ICD 203/反证条件与四层混写硬拦截。
+
+## 2. 时空与地理物理核验（GEOINT）+ Google Material Design 3 交互工作台
+
+针对图像与视频空间核查，系统采用“多模态提炼地物拓扑 → 确定性程序筛坐标与算物理约束 → 交互地图人工终核”三段式闭环，同时兼容 **通用命令行 Skill** 与 **MCP App 内嵌交互小窗口（`SEP-1865` 规范）** 双形态：
+
+* **离线天体太阳与阴影硬证伪（`geoint sun`）**：纯标准库 `math` 实现 NOAA 天体力学公式（精度 `~0.05°`），离线计算任意经纬度与 UTC 时刻下的太阳方位角、高度角、理论阴影朝向与物影长度比，支持夜间/伪阴影一票证伪，以及由实测阴影朝向以 5 分钟步长反推当日 UTC 拍摄时间窗。
+* **字节级原图 EXIF 取证（`geoint exif`）**：基于 `struct` 直接解析 JPEG `APP1` Little/Big-Endian TIFF 与 GPS 段，提取相机信息、度分秒 GPS 坐标、SHA256 哈希，并自动识别 `Photoshop` 等后期编辑软件签名或 PNG 截图元数据丢失风险。
+* **免 Key 空间拓扑交集与历史气象核验（`geoint geocode / overpass / weather`）**：对接 OSM Nominatim 多语种地理编码、Overpass API 多地物链式 `around:<radius>` 缓冲区交集枚举（80m 大圆距离聚类去重）以及 Open-Meteo 历史逐小时云量与雨雪记录核验。
+* **L1–L6 动态误差半径封顶与 Google Material Design 3 交互界面**：
+  * 强制按证据支撑度绑定 `L1`（国家 `±250km`）至 `L6`（米级视线交会 `±5m`）误差半径与未终核评级上限，严防大模型伪精确坐标幻觉；
+  * 地图复核台与邮件简报渲染全面遵循最新 **Google Material Design 3（M3）** 设计规范（动态色调五级表面容器、亮暗双主题实时同步、M3 分段底图切换按钮、过滤芯片与连续误差半径滑块）；
+  * 在支持 `MCP Apps`（`ui://geoint/workbench.html`）的图形客户端中，调用 `geoint_open_workbench` 可直接在对话流内嵌小窗或右侧分屏栏（`aux_pane`）自动展开四底图（Esri 高清卫片 / OSM 街道 / OpenTopo 地形 / CARTO 暗色）交互地图，支持点击屋顶或拖拽星标图钉微调定标并一键回传对话上下文；在纯终端环境中亦可通过 `osint.py geoint map` 导出完全自包含的离线单文件 `.html` 与 `.geojson`。
+
+## 3. 仓库结构与统一 CLI 速查
+
+```text
+global-osint-desk/
+├── SKILL.md                          # 技能主入口与六阶段作业纪律规范
+├── README.md                         # v2 工程架构原理说明（前篇）+ 中英双语方法论论文（后篇）
+├── plugin.json / mcp_config.json     # 可选 Plugin 与零依赖 GEOINT MCP App 挂载清单
+├── assets/
+│   ├── geoint_mcp_app.html           # 单文件自包含 Google MD3 地理定位交互视图（内联 SDK 与 Leaflet）
+│   └── logo.svg                      # 插件矢量图标
+├── config/
+│   ├── config.env.example            # 代理 / SMTP / Webhook 三级外部配置模板
+│   └── whitelist.example.json        # 领域作用域用户自定义信源白名单模板
+├── references/                       # 渐进式方法论参考库（度量衡、信源库、核验手册、伦理合规、模板、投递适配）
+├── scripts/
+│   ├── osint.py                      # 跨运行环境统一单入口 CLI 调度器
+│   ├── config_loader.py              # 三级配置、代理构造器与白名单跨界自动降级求值器
+│   ├── workspace.py                  # 工作区状态机、跨期预警指标回填与报告占位符拼装器
+│   ├── fetch_source.py               # 内置轻量抓取引擎（DOM 去噪转 Markdown、防旧闻、0/10/20 三态路由）
+│   ├── ledger.py                     # 15 字段事件台账、Tarjan 循环引用缩点与并查集独立源计数引擎
+│   ├── geoint.py                     # 太阳阴影天体几何、二进制 EXIF、Overpass 拓扑搜点与 MD3 地图导出
+│   ├── geoint_mcp_server.py          # 纯标准库 SEP-1865 GEOINT MCP App 服务端（Stdio JSON-RPC 2.0）
+│   ├── ach_matrix.py                 # ACH 竞争假设双行加权证伪与零诊断力筛查引擎
+│   ├── lint_report.py                # 定稿质量硬门禁（违禁词、评级覆盖率、ICD 203、反证条件与四层混写拦截）
+│   ├── gdelt_scan.py / rss_scan.py   # 支持代理与外部源合并的多语种全景线索雷达
+│   └── build_briefing.py / send_briefing.py / attach_payload.py  # M3 风格简报 HTML 渲染与投递工具
+└── tests/                            # 纯标准库 unittest 全链路单测集（共 19 项单测与协议握手测试）
+```
+
+**常用统一 CLI 命令（仅需 Python 3.9+ 标准库）：**
+
+```bash
+# 1. 环境、代理与内置轻量引擎无敏自检
+python scripts/osint.py config-check
+
+# 2. 初始化新运行目录（可选 --prev 自动提取上期报告预警指标生成本期回填清单）
+python scripts/osint.py workspace init --topic "红海航运安全周报" --slug red-sea --prev runs/prev_run
+
+# 3. 内置轻量引擎抓取候选原文（自动完成 Markdown 提纯、发布日防旧闻核对、SHA256 存证与 0/10/20 三态路由）
+python scripts/osint.py fetch "https://example.org/official-gazette" --run-dir runs/osint-20261215-red-sea
+
+# 4. 写入 15 字段台账、执行引用有向图独立源核算并检查 PIR 配额缺口（>=1 T0 + >=2 独立 T1）
+python scripts/osint.py ledger add --file runs/.../ledger.json --entry-file entries.json
+python scripts/osint.py ledger gaps --file runs/.../ledger.json --pirs PIR-1,PIR-2 --require-met
+
+# 5. 时空与地理物理核验（太阳阴影证伪 / 原图 EXIF / Overpass 地物交集 / 导出 Google MD3 交互复核地图）
+python scripts/osint.py geoint sun --lat 47.5342 --lon 34.5985 --time "2026-12-09T11:00:00+02:00" --observed-azimuth 10
+python scripts/osint.py geoint overpass --bbox 47.40,34.40,47.65,34.80 --feature railway --feature substation:200
+python scripts/osint.py geoint map --title "北岸变电站定位复核" --lat 47.5342 --lon 34.5985 --granularity L4 -o review_map.html
+
+# 6. 计算 ACH 双行加权矩阵、一键拼装报告大表并执行定稿 Linter 硬门禁（退出码 0 方可交付）
+python scripts/osint.py ach evaluate --file runs/.../ach.json --ledger runs/.../ledger.json
+python scripts/osint.py workspace assemble runs/.../draft.md --dir runs/... -o runs/.../report.md
+python scripts/osint.py lint runs/.../report.md
+python scripts/osint.py render-html runs/.../briefing.md -o runs/.../briefing.html
+
+# 7. 运行全仓单元测试套件
+python -m unittest discover -s tests -v
+```
+
+## 4. 工程开源参考与致谢
+
+- **[Crawl4AI](https://github.com/unclecode/crawl4ai)**（作者：UncleCode，Apache-2.0 License）：本项目阶段 2 内置轻量抓取引擎（`scripts/fetch_source.py`）在“网页噪声子树剪枝与面向大模型的纯净 Markdown 提纯（LLM-friendly Clean Markdown Extraction）”设计上参考了 Crawl4AI 的架构理念（文献著录：`UNCLECODE. Crawl4AI: open-source LLM-friendly web crawler and scraper[CP/OL]. GitHub, 2024. https://github.com/unclecode/crawl4ai`）。本仓库全部后端代码均保持 100% Python 3 标准库独立实现，未复制或嵌入其源码。
+
+---
+
+<a id="engineering-en"></a>
+
+# Part I (EN): Engineering Architecture & Cross-Runtime Toolchain (v2)
+
+To eliminate performance variance across heterogeneous large language models and Agent Runtimes / Clients, `global-osint-desk` v2 pairs its intelligence-science doctrine with a deterministic **100% Python 3 standard-library backend toolchain (zero third-party runtime dependencies)** and a **Google Material Design 3 (M3)** interactive geolocation workbench.
+
+## 1. Core Deterministic Engines & Quality Gates
+
+1. **Cross-Runtime Decoupling & 3-Tier External Configuration (`config_loader.py`)**: Removes platform-specific primitives and private hardcoded whitelists. Proxies (`OSINT_PROXY` / `HTTPS_PROXY`), delivery credentials, and domain-scoped user whitelists (`whitelist.json` with automatic out-of-domain reliability downgrade) resolve via `Process Env` → `Workspace .osint/` → `~/.config/osint-desk/`.
+2. **Built-in Lightweight Fetch Engine & 3-State Routing (`fetch_source.py`)**: Drawing architectural inspiration from Crawl4AI's heuristic DOM pruning and implemented purely in Python stdlib, the fetcher strips navigation/cookie chrome into clean Markdown, extracts canonical publication dates (JSON-LD / Meta / `<time>`) to flag out-of-window recycled news (`OLD_NEWS_WARNING`), archives SHA256 snapshots, and routes deterministically via exit codes: `0 (OK)`, `10 (ESCALATE_TO_AGENT)` for JS SPA shells or binary PDFs, and `20 (BLOCKED_RECORD_GAP)` for `401/403`, paywalls, or CAPTCHA challenges (strictly prohibiting bypasses and logging structural gaps to `gaps.json`).
+3. **Citation-Graph Ledger & Independent Root Counting (`ledger.py`)**: Enforces all 15 event-ledger fields and dual-axis Admiralty ratings (`[A-F] × [1-6]`), runs **Tarjan's Strongly Connected Components (SCC)** algorithm to collapse circular-reporting loops (`A → B → C → A` = 1 root cluster), merges syndicated wire copies via **Union-Find** + character 3-gram similarity, **hard-rejects `x1` ratings backed by `< 2` independent terminal roots**, and reports per-PIR T0/T1 quota gaps.
+4. **Weighted ACH Falsification, Compounding Workspace & Report Linter (`ach_matrix.py`, `workspace.py`, `lint_report.py`)**: Weights ACH inconsistencies by validated Admiralty ratings (preventing multiple `C3/C4` weak rumors from outweighing an `A1` primary proof) while flagging zero-diagnosticity evidence; extracts previous-cycle warning indicators (`workspace init --prev`) for compounding backfill; injects validated tables via placeholders (`workspace assemble`); and enforces zero banned vague phrases, 100% fact-rating coverage, ICD 203 + confidence + falsification triads, and 4-layer epistemic isolation (`lint`).
+5. **Spatiotemporal GEOINT Engine & Google Material Design 3 MCP App (`geoint.py` & `geoint_mcp_server.py`)**:
+   - **Deterministic Forensics**: Offline NOAA solar azimuth/elevation & shadow-ratio verification + capture time-window inversion (`geoint sun`), stdlib binary JPEG EXIF/GPS & editing-software detection (`geoint exif`), zero-key Nominatim/Overpass chained multi-feature topological search (`geoint overpass`), and Open-Meteo hourly historical cloud/precipitation cross-checks (`geoint weather`).
+   - **L1–L6 Error-Radius Discipline & Google Material Design 3 UI**: Enforces honest error-radius reporting (`L1 ±250km` down to `L6 ±5m`) and renders an interactive 4-basemap review workbench (Esri World Imagery / OSM / OpenTopoMap / CARTO Dark) built to the latest **Google Material Design 3** specification (5-tier tonal surface containers, live Light/Dark sync, segmented basemap buttons, filter chips, continuous radius slider, and click/drag rooftop pin fine-tuning). Operates both as a standalone single-file `.html` + `.geojson` generator and as a zero-dependency **SEP-1865 MCP App** (`ui://geoint/workbench.html`) opening inline in chat or in the client's side pane (`aux_pane`) with one-click verified coordinate round-tripping.
+
+## 2. Quick Start & Open-Source Credits
+
+```bash
+python scripts/osint.py config-check
+python scripts/osint.py workspace init --topic "Red Sea Maritime Security" --slug red-sea
+python scripts/osint.py fetch "https://example.org/notice" --run-dir runs/osint-20261215-red-sea
+python scripts/osint.py ledger add --file runs/.../ledger.json --entry-file entries.json
+python scripts/osint.py geoint map --title "Substation Review" --lat 47.5342 --lon 34.5985 --granularity L4 -o map.html
+python scripts/osint.py workspace assemble runs/.../draft.md --dir runs/... -o runs/.../report.md
+python scripts/osint.py lint runs/.../report.md
+python -m unittest discover -s tests -v
+```
+
+- **Open-Source Acknowledgment**: **[Crawl4AI](https://github.com/unclecode/crawl4ai)** (by UncleCode, Apache-2.0 License) inspired the heuristic DOM pruning and LLM-friendly clean Markdown extraction design in `scripts/fetch_source.py`. All backend code in this repository remains an independent 100% Python 3 standard-library implementation without vendoring Crawl4AI source code.
+
+---
+---
+
+<a id="paper-zh"></a>
+
+> **以下为第二部分：情报科学方法论基线论文（中英双语原稿） / Part II: Original Intelligence-Science Methodology Paper**
+
 # 作为情报科学的范式之一：开源情报技术（OSINT）的原理与应用
 
-**中文** ｜ [English](#english)
+[返回顶部工程架构](#engineering-zh) ｜ **中文论文** ｜ [English Paper](#english)
 
 > **摘要**：开源情报技术（OSINT）的任务聚焦于两个维度：第一层是尽可能拓宽信息来源，第二层是将未经处理的信息噪声转化为高置信度的情报。本文旨在简要梳理其主要工作流程。一般而言，一项开源情报技术工作首先从情报循环的需求端出发，经 Admiralty 双轴信息来源评估（信息质量检验）、结构化竞争假设分析（ACH，处理信息矛盾），到情报共同体指令（ICD）203 的概率语言规范（结论置信度评级），再到溯源、时间与地理三个维度的核验技术，并讨论人工智能的精度红线与法律伦理边界。
 >
@@ -102,104 +254,6 @@ OSINT除了评估信息外，还提供了三个维度的技术作为OSINT的核�
 
 本文的介绍无疑向读者和用户传达以下事实：在AI技术时代，高效的信息采集已不再是爬虫程序设计者的专利，但最重要的不在于"收集信息"，而在于"评估信息"。开源情报分析技术是一套公开且成熟的情报科学工作方法，尽管情报科学拥有诸多其他模型工具，但这套方法显然能提供更便捷、更廉价的信息整合与分析的解决方案。
 
-## 9 工程架构与跨运行环境工具链说明（v2）
-
-为消除不同大语言模型与客户端运行环境（Agent Runtime / Client）在长链路情报作业中的表现方差，本仓库在保留上述情报科学方法论的基础上，构建了一套 **100% 基于 Python 3 标准库（零第三方运行时依赖）** 的确定性后端工具链与 **Google Material Design 3（M3）** 交互式地理核验界面。
-
-### 9.1 核心架构：确定性程序链路 vs. Agent 认知链路
-
-系统严格切分“零容错度量计算”与“启发式语义推理”的边界：
-
-```mermaid
-flowchart TD
-    W["阶段 0: workspace.py<br/>初始化运行目录 · PIR 强校验 · 上期预警指标自动回填"] --> R["阶段 2 前端: gdelt_scan / rss_scan + 多语种定向寻址"]
-    R --> F["阶段 2 中段: fetch_source.py 内置轻量引擎"]
-    F -->|"EXIT 0 (静态正文达标)"| OK["DOM 去噪转纯净 Markdown + 发布日防旧闻比对 + SHA256 存证"]
-    F -->|"EXIT 10 (动态 SPA / PDF 二进制)"| ESC["升级接管: 交由运行环境浏览器或文档解析组件读取"]
-    F -->|"EXIT 20 (401·403 / 付费墙 / CAPTCHA)"| BLK["合规熔断: 严禁绕过! 自动记入 gaps.json 并横向转向 T0 原件"]
-    OK --> L["阶段 3: ledger.py + geoint.py<br/>Tarjan 循环引用缩点 · 并查集通稿去重 · x1 硬门禁 · 时空物理核验"]
-    ESC --> L
-    L --> A["阶段 4: ach_matrix.py<br/>双轴评级加权证伪计分 + 零诊断力证据自动筛查"]
-    A --> M["阶段 5: workspace assemble -> lint_report.py -> build_briefing.py<br/>毫秒级注入大表 -> 16 类违禁词/评级/ICD 203/四层混写硬门禁 -> M3 简报渲染"]
-```
-
-1. **跨运行环境去耦合与三级外部配置**：剥离特定平台私有工具耦合与硬编码个人白名单。外部凭据与用户自定义信源白名单（支持 `allowed_domains` 领域内升格与跨界自动降级）统一遵循三级查找链：`进程环境变量 OSINT_*` → `工作区 .osint/` → `~/.config/osint-desk/`（Windows 兼容 `%USERPROFILE%\.osint-desk\`），绝不落入版本库。
-2. **内置轻量抓取与三态分流存证（`fetch_source.py`）**：借鉴 Crawl4AI [12] 的启发式网页去噪思想，基于纯标准库独立实现 DOM 噪声子树剪枝、HTML 转纯净 Markdown、JSON-LD/Meta 发布日级联提取及 PIR 时间窗旧闻预警（`OLD_NEWS_WARNING`），通过 `0 / 10 / 20` 退出码实现静态直取、升级接管与合规熔断的确定性移交。
-3. **引用有向图末端独立源引擎（`ledger.py`）**：强制校验 15 字段完整性与 `[A-F] × [1-6]` 双轴独立评级；采用 **Tarjan 强连通分量（SCC）算法** 识别 `A → B → C → A` 循环引用闭环并坍缩为单一源头簇，结合 **并查集（Union-Find）** 与首段 3-gram 相似度自动归并同源通稿；**硬性驳回“有效独立实源 `< 2` 却标 `x1`”的违规评级**，并实时计算每条 PIR 距 `>= 1 T0 + >= 2 独立 T1` 的配额缺口。
-4. **双行加权 ACH 矩阵与高速报告拼装（`ach_matrix.py` & `workspace.py`）**：根据台账双轴评级自动映射证据证伪权重（防止多条 `C3/C4` 弱传言在纯条数上压倒单一 `A1` 物理铁证），同时输出原始不一致条数与加权证伪分，自动高亮“零诊断力证据”；支持在报告草稿中通过 `{{ACH_MATRIX}}`、`{{APPENDIX_A}}`、`{{APPENDIX_BC}}`、`{{STRUCTURAL_GAPS}}` 占位符毫秒级零误差拼装定稿，并由 `lint_report.py` 执行定稿硬拦截。
-
-### 9.2 地理空间与时空物理核验 + Google Material Design 3 交互工作台
-
-针对图像与视频核查场景，系统遵循“多模态提炼地物拓扑 → 确定性程序筛坐标与算物理约束 → 交互地图人工终核”三段式架构，兼容 **通用命令行 Skill** 与 **MCP App 内嵌交互小窗口（`SEP-1865` 规范）** 双形态：
-
-* **离线天体太阳与阴影硬证伪（`geoint sun`）**：纯标准库 `math` 实现 NOAA 天体力学公式（精度 `~0.05°`），离线计算任意时空下的太阳方位角、高度角、理论阴影朝向与物影长度比，支持夜间/伪阴影一票证伪及由实测阴影朝向反推当日 UTC 拍摄时间窗。
-* **字节级原图 EXIF 取证（`geoint exif`）**：基于 `struct` 直接解析 JPEG `APP1` TIFF/GPS 段，提取相机信息、度分秒 GPS 坐标、SHA256 哈希，并自动识别 `Photoshop` 等后期编辑软件签名。
-* **免 Key 空间拓扑交集与历史气象核验（`geoint geocode / overpass / weather`）**：对接 OSM Nominatim 多语种地理编码、Overpass API 多地物链式 `around:<radius>` 缓冲区交集枚举（80m 空间聚类去重）以及 Open-Meteo 历史逐小时云量与雨雪记录核验。
-* **L1–L6 动态误差半径封顶与 Google Material Design 3 交互界面**：
-  * 强制按证据支撑度绑定 `L1`（国家 `±250km`）至 `L6`（米级视线交会 `±5m`）误差半径与未终核评级上限，杜绝伪精确坐标幻觉；
-  * 地图复核台与邮件简报渲染全面采用最新 **Google Material Design 3（M3）** 设计规范（动态色调五级表面容器、亮暗双主题实时同步、M3 分段底图切换按钮、过滤芯片与连续误差半径滑块）；
-  * 在支持 `MCP Apps`（`ui://geoint/workbench.html`）的图形客户端中，调用 `geoint_open_workbench` 可直接在对话流内嵌小窗或右侧分屏栏（`aux_pane`）自动展开四底图（Esri 高清卫片 / OSM 街道 / OpenTopo 地形 / CARTO 暗色）交互地图，支持点击或拖拽星标图钉微调屋顶坐标并一键回传对话上下文；在纯终端环境中亦可通过 `osint.py geoint map` 导出完全自包含的离线单文件 `.html` 与 `.geojson`。
-
-### 9.3 仓库结构与统一 CLI 速查
-
-```text
-global-osint-desk/
-├── SKILL.md                          # 技能主入口与六阶段作业纪律规范
-├── README.md                         # 中英双语开源情报方法论论文与 v2 工程文档
-├── plugin.json / mcp_config.json     # 可选 Plugin 与零依赖 GEOINT MCP App 挂载清单
-├── assets/
-│   ├── geoint_mcp_app.html           # 单文件自包含 Google MD3 地理定位交互视图（内联 SDK 与 Leaflet）
-│   └── logo.svg                      # 插件矢量图标
-├── config/
-│   ├── config.env.example            # 代理 / SMTP / Webhook 三级外部配置模板
-│   └── whitelist.example.json        # 领域作用域用户自定义信源白名单模板
-├── references/                       # 渐进式方法论参考库（度量衡、信源库、核验手册、伦理合规、模板、投递适配）
-├── scripts/
-│   ├── osint.py                      # 跨运行环境统一单入口 CLI 调度器
-│   ├── config_loader.py              # 三级配置、代理构造器与白名单跨界自动降级求值器
-│   ├── workspace.py                  # 工作区状态机、跨期预警指标回填与报告占位符拼装器
-│   ├── fetch_source.py               # 内置轻量抓取引擎（DOM 去噪转 Markdown、防旧闻、0/10/20 三态路由）
-│   ├── ledger.py                     # 15 字段事件台账、Tarjan 循环引用缩点与并查集独立源计数引擎
-│   ├── geoint.py                     # 太阳阴影天体几何、二进制 EXIF、Overpass 拓扑搜点与 MD3 地图导出
-│   ├── geoint_mcp_server.py          # 纯标准库 SEP-1865 GEOINT MCP App 服务端（Stdio JSON-RPC 2.0）
-│   ├── ach_matrix.py                 # ACH 竞争假设双行加权证伪与零诊断力筛查引擎
-│   ├── lint_report.py                # 定稿质量硬门禁（违禁词、评级覆盖率、ICD 203、反证条件与四层混写拦截）
-│   ├── gdelt_scan.py / rss_scan.py   # 支持代理与外部源合并的多语种全景线索雷达
-│   └── build_briefing.py / send_briefing.py / attach_payload.py  # M3 风格简报 HTML 渲染与投递工具
-└── tests/                            # 纯标准库 unittest 全链路单测集（台账图、三态抓取、GEOINT、MCP App）
-```
-
-**常用统一 CLI 命令（仅需 Python 3.9+ 标准库）：**
-
-```bash
-# 1. 环境、代理与内置轻量引擎无敏自检
-python scripts/osint.py config-check
-
-# 2. 初始化新运行目录（可选 --prev 自动提取上期报告预警指标生成本期回填清单）
-python scripts/osint.py workspace init --topic "红海航运安全周报" --slug red-sea --prev runs/prev_run
-
-# 3. 内置轻量引擎抓取候选原文（自动完成 Markdown 提纯、发布日防旧闻核对、SHA256 存证与 0/10/20 三态路由）
-python scripts/osint.py fetch "https://example.org/official-gazette" --run-dir runs/osint-20261215-red-sea
-
-# 4. 写入 15 字段台账、执行引用有向图独立源核算并检查 PIR 配额缺口（>=1 T0 + >=2 独立 T1）
-python scripts/osint.py ledger add --file runs/.../ledger.json --entry-file entries.json
-python scripts/osint.py ledger gaps --file runs/.../ledger.json --pirs PIR-1,PIR-2 --require-met
-
-# 5. 时空与地理物理核验（太阳阴影证伪 / 原图 EXIF / Overpass 地物交集 / 导出 Google MD3 交互复核地图）
-python scripts/osint.py geoint sun --lat 47.5342 --lon 34.5985 --time "2026-12-09T11:00:00+02:00" --observed-azimuth 10
-python scripts/osint.py geoint overpass --bbox 47.40,34.40,47.65,34.80 --feature railway --feature substation:200
-python scripts/osint.py geoint map --title "北岸变电站定位复核" --lat 47.5342 --lon 34.5985 --granularity L4 -o review_map.html
-
-# 6. 计算 ACH 双行加权矩阵、一键拼装报告大表并执行定稿 Linter 硬门禁（退出码 0 方可交付）
-python scripts/osint.py ach evaluate --file runs/.../ach.json --ledger runs/.../ledger.json
-python scripts/osint.py workspace assemble runs/.../draft.md --dir runs/... -o runs/.../report.md
-python scripts/osint.py lint runs/.../report.md
-python scripts/osint.py render-html runs/.../briefing.md -o runs/.../briefing.html
-
-# 7. 运行全仓单元测试套件
-python -m unittest discover -s tests -v
-```
-
 ---
 
 ## 参考文献
@@ -215,17 +269,14 @@ python -m unittest discover -s tests -v
 9. HAAS L, SKRETA M, ALBERTI S, et al. PIGEON: predicting image geolocations[C]//Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR). Seattle: IEEE, 2024: 12893-12902.
 10. HIGGINS E. We are Bellingcat: global crime, online sleuths, and the bold future of news[M]. London: Bloomsbury, 2021.
 11. HASSAN N A, HIJAZI S. Open source intelligence methods and tools: a practical guide to online intelligence[M]. Cham: Springer, 2018.
-12. UNCLECODE. Crawl4AI: open-source LLM-friendly web crawler and scraper[CP/OL]. GitHub, 2024. https://github.com/unclecode/crawl4ai.
-
-## 致谢与开源参考
-
-- **[Crawl4AI](https://github.com/unclecode/crawl4ai)**（作者：UncleCode，Apache-2.0 License）：本项目在阶段 2 内置轻量抓取引擎（`scripts/fetch_source.py`）的“网页噪声子树剪枝与面向大模型的纯净 Markdown 提纯（LLM-friendly Clean Markdown Extraction）”设计上参考了 Crawl4AI 的架构理念 [12]。本仓库全部代码保持 100% Python 3 标准库独立实现，未复制或嵌入其源码。
 
 ---
 
 <a id="english"></a>
 
 # As One Paradigm of Intelligence Science: Principles and Applications of Open-Source Intelligence (OSINT) Technology
+
+[Back to Engineering Architecture](#engineering-en) ｜ [中文论文](#paper-zh) ｜ **English Paper**
 
 > **Abstract**: The task of open-source intelligence (OSINT) focuses on two dimensions: the first is to broaden the sources of information as far as possible, and the second is to convert unprocessed information noise into high-confidence intelligence. This paper aims to outline briefly its main workflow. In general, an OSINT operation begins at the requirement end of the intelligence cycle, passes through Admiralty two-axis source evaluation (information quality checking) and Analysis of Competing Hypotheses (ACH, for handling contradictory information), reaches the estimative-probability language of Intelligence Community Directive (ICD) 203 (confidence grading of conclusions), and then proceeds to verification techniques across three dimensions — provenance, time, and geography — before discussing the accuracy red lines and legal-ethical boundaries that apply to artificial intelligence.
 >
@@ -325,35 +376,6 @@ Public accessibility does not mean freedom of use. The following boundaries appl
 
 What this paper presents conveys the following fact to readers and users: in the age of AI, efficient information collection is no longer the exclusive preserve of crawler programmers, but what matters most is not "collecting information" — it is "evaluating information." OSINT analysis is an open and mature working method within intelligence science; although the field possesses many other models and tools, this method evidently provides a more convenient and cheaper solution for information integration and analysis.
 
-## 9 Engineering Architecture & Cross-Runtime Toolchain (v2)
-
-To eliminate performance variance across heterogeneous large language models and Agent Runtimes / Clients, this repository pairs its intelligence-science methodology with a deterministic **100% Python 3 standard-library backend toolchain (zero third-party runtime dependencies)** and a **Google Material Design 3 (M3)** interactive geolocation workbench.
-
-### 9.1 Core Capabilities & Deterministic Quality Gates
-
-1. **Cross-Runtime Decoupling & 3-Tier External Configuration (`config_loader.py`)**: All platform-specific couplings and private hardcoded whitelists are removed. Credentials, proxies (`OSINT_PROXY` / `HTTPS_PROXY`), and domain-scoped user whitelists (`whitelist.json` with automatic out-of-domain reliability downgrade) resolve cleanly via `Process Env` → `Workspace .osint/` → `~/.config/osint-desk/`.
-2. **Built-in Lightweight Fetch Engine & 3-State Routing (`fetch_source.py`)**: Inspired by Crawl4AI's heuristic DOM pruning [12] and implemented purely in Python stdlib, the engine strips navigation/cookie noise into clean Markdown, extracts canonical publication dates (JSON-LD / Meta / `<time>`) to flag out-of-window recycled news (`OLD_NEWS_WARNING`), archives SHA256 snapshots, and routes deterministically via exit codes: `0 (OK)`, `10 (ESCALATE_TO_AGENT)` for JS SPA shells or binary PDFs, and `20 (BLOCKED_RECORD_GAP)` for `401/403`, paywalls, or CAPTCHA challenges (strictly prohibiting bypasses and logging structural gaps to `gaps.json`).
-3. **Citation-Graph Ledger & Independent Root Counting (`ledger.py`)**: Validates all 15 event-ledger fields and dual-axis Admiralty ratings (`[A-F] × [1-6]`), runs **Tarjan's Strongly Connected Components (SCC)** algorithm to collapse circular-reporting loops (`A → B → C → A` = 1 cluster), merges syndicated wire copies via **Union-Find** + character 3-gram similarity, **hard-rejects `x1` ratings backed by `< 2` independent terminal roots**, and reports per-PIR T0/T1 quota gaps.
-4. **Weighted ACH Falsification, Compounding Workspace & Report Linter (`ach_matrix.py`, `workspace.py`, `lint_report.py`)**: Automatically weights ACH inconsistencies by validated Admiralty ratings (preventing multiple `C3/C4` weak rumors from outweighing an `A1` primary proof) while flagging zero-diagnosticity evidence; extracts previous-cycle warning indicators (`workspace init --prev`) for compounding backfill; injects validated tables via placeholders (`workspace assemble`); and enforces zero banned vague phrases, 100% fact-rating coverage, ICD 203 + confidence + falsification triads, and 4-layer epistemic isolation (`lint`).
-5. **Spatiotemporal GEOINT Engine & Google Material Design 3 MCP App (`geoint.py` & `geoint_mcp_server.py`)**:
-   - **Deterministic Forensics**: Offline NOAA solar azimuth/elevation & shadow-ratio verification + capture time-window inversion (`geoint sun`), stdlib binary JPEG EXIF/GPS & editing-software detection (`geoint exif`), zero-key Nominatim/Overpass chained multi-feature topological search (`geoint overpass`), and Open-Meteo hourly historical cloud/precipitation cross-checks (`geoint weather`).
-   - **L1–L6 Error-Radius Discipline & Google Material Design 3 UI**: Enforces honest error-radius reporting (`L1 ±250km` down to `L6 ±5m`) and renders an interactive 4-basemap review workbench (Esri World Imagery / OSM / OpenTopoMap / CARTO Dark) built to the latest **Google Material Design 3** specification (5-tier tonal surface containers, live Light/Dark sync, segmented basemap buttons, filter chips, continuous radius slider, and click/drag rooftop pin fine-tuning). Operates both as a standalone single-file `.html` + `.geojson` generator and as a zero-dependency **SEP-1865 MCP App** (`ui://geoint/workbench.html`) opening inline in chat or in the client's side pane (`aux_pane`) with one-click verified coordinate round-tripping.
-
-### 9.2 Quick Start (Unified CLI)
-
-Requires only **Python 3.9+** (standard library only):
-
-```bash
-python scripts/osint.py config-check
-python scripts/osint.py workspace init --topic "Red Sea Maritime Security" --slug red-sea
-python scripts/osint.py fetch "https://example.org/notice" --run-dir runs/osint-20261215-red-sea
-python scripts/osint.py ledger add --file runs/.../ledger.json --entry-file entries.json
-python scripts/osint.py geoint map --title "Substation Review" --lat 47.5342 --lon 34.5985 --granularity L4 -o map.html
-python scripts/osint.py workspace assemble runs/.../draft.md --dir runs/... -o runs/.../report.md
-python scripts/osint.py lint runs/.../report.md
-python -m unittest discover -s tests -v
-```
-
 ---
 
 ## References
@@ -369,8 +391,3 @@ python -m unittest discover -s tests -v
 9. HAAS L, SKRETA M, ALBERTI S, et al. PIGEON: predicting image geolocations[C]//Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR). Seattle: IEEE, 2024: 12893-12902.
 10. HIGGINS E. We are Bellingcat: global crime, online sleuths, and the bold future of news[M]. London: Bloomsbury, 2021.
 11. HASSAN N A, HIJAZI S. Open source intelligence methods and tools: a practical guide to online intelligence[M]. Cham: Springer, 2018.
-12. UNCLECODE. Crawl4AI: open-source LLM-friendly web crawler and scraper[CP/OL]. GitHub, 2024. https://github.com/unclecode/crawl4ai.
-
-## Acknowledgments & Open-Source Credits
-
-- **[Crawl4AI](https://github.com/unclecode/crawl4ai)** (by UncleCode, Apache-2.0 License): The Stage-2 built-in lightweight fetching engine (`scripts/fetch_source.py`) draws architectural inspiration from Crawl4AI's heuristic DOM pruning and LLM-friendly clean Markdown extraction design [12]. All code in this repository remains an independent 100% Python 3 standard-library implementation without vendoring Crawl4AI source code.
