@@ -2,12 +2,12 @@
   "name": "global-osint-desk",
   "displayName": "Global OSINT Desk",
   "version": "2.0.0",
-  "description": "开源情报（OSINT）全流程工作台：内置 Admiralty 双轴评级、引用图独立源引擎、ACH 加权矩阵与 Google Material Design 3 交互式地理核验地图小窗。",
+  "description": "跨运行环境开源情报（OSINT）信息收集与多源核验工作台：内置三态取证抓取引擎、Admiralty 双轴评级、引用有向图独立源核算、ACH 加权证伪矩阵、定稿认知纪律门禁与 Google Material Design 3 简报渲染。",
   "logo": "assets/logo.svg",
   "repository": "https://github.com/Sij-modpe/global-osint-desk",
   "suggestedPrompts": [
     "调查过去一周红海航运安全动态，产出完整情报评估与一页简报",
-    "打开地理定位复核台，核验候选坐标在拍摄时刻的太阳阴影与卫星底图",
+    "追踪某新兴行业监管政策动向，建立多源交叉核验台账与竞争假设矩阵",
     "核查某项最新出口管制公告的一手原文与多源独立印证情况"
   ]
 }

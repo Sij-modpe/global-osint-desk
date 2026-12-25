@@ -27,7 +27,6 @@ if str(SCRIPT_DIR) not in sys.path:
 import ach_matrix  # noqa: E402
 import config_loader  # noqa: E402
 import fetch_source  # noqa: E402
-import geoint  # noqa: E402
 import ledger  # noqa: E402
 import lint_report  # noqa: E402
 import workspace  # noqa: E402
@@ -124,13 +123,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ledger.build_arg_parser(p_ledger)
 
-    # 阶段 3 专项核验：地理空间与时空物理核验引擎 / Spatiotemporal & Geolocation Engine
-    p_geo = sub.add_parser(
-        "geoint",
-        help="地理与时间物理核验（太阳阴影几何、EXIF 取证、Overpass 地物拓扑搜点、历史气象与交互复核地图）",
-    )
-    geoint.build_arg_parser(p_geo)
-
     # 阶段 4：ACH 竞争假设加权证伪矩阵 / ACH Competing Hypotheses Matrix
     p_ach = sub.add_parser(
         "ach",
@@ -192,15 +184,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             return fetch_source.run_cli(args)
         if args.subcommand == "ledger":
             return ledger.run_cli(args)
-        if args.subcommand == "geoint":
-            return geoint.run_cli(args)
         if args.subcommand == "ach":
             return ach_matrix.run_cli(args)
         if args.subcommand == "lint":
             return lint_report.run_cli(args)
         if args.subcommand == "config-check":
             return _run_config_check(args)
-    except (FileNotFoundError, json.JSONDecodeError, ValueError) as exc:
+    except (FileNotFoundError, json.JSONDecodeError, ValueError, RuntimeError) as exc:
         print(f"[错误] {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
 

@@ -166,12 +166,11 @@ description: 全球事务动态感知与开源情报整合。按情报循环（�
 |---|---|
 | `references/osint-doctrine.md` | 阶段 0/3/4 必读：Admiralty 评级表、置信度七级语言、SATs 操作步骤、偏差清单、归因标准 |
 | `references/source-catalog.md` | 阶段 1 必读：分区域分领域源目录、API/RSS 端点、各源已知偏向 |
-| `references/verification-playbook.md` | 阶段 3 必读：溯源链、地理/时间定位、影像取证、账号画像、循环引用识别 |
+| `references/verification-playbook.md` | 阶段 3 必读：溯源链、时空一致性核对、影像取证原则、账号画像、循环引用识别 |
 | `references/tradecraft-and-ethics.md` | 动手前必读：法律与伦理红线、OPSEC、归因纪律 |
 | `references/report-templates.md` | 阶段 5 必读：报告结构、一页简报模板、邮件正文、事件台账字段 |
 | `references/delivery-adapters.md` | 阶段 5 按需读：各邮件/IM MCP 会话验权、两步确认令牌与载荷规格 |
-| `scripts/osint.py` | 跨运行环境统一 CLI 单入口（整合 `workspace` / `fetch` / `ledger` / `geoint` / `ach` / `lint` / `config-check`） |
-| `scripts/geoint_mcp_server.py` | 零依赖 SEP-1865 GEOINT MCP App 服务端（提供 Google MD3 内嵌/侧栏交互地图复核小窗） |
+| `scripts/osint.py` | 跨运行环境统一 CLI 单入口（整合 `workspace` / `fetch` / `ledger` / `ach` / `lint` / `config-check`） |
 | `scripts/gdelt_scan.py` | 快速建立多语种事件全景（支持代理，线索层非证据层） |
 | `scripts/rss_scan.py` | 批量扫订阅源，关键词过滤与去重（支持代理与外部源合并） |
 | `scripts/build_briefing.py` | Markdown 简报转 Google MD3 风格内联 CSS 邮件 HTML |
